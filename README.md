@@ -150,6 +150,7 @@ python reproductor.py "/ruta/a/mi/musica"
 | `python reproductor.py` | Abre el reproductor vacío. |
 | `python reproductor.py <carpeta>` | Abre el reproductor con esa carpeta cargada. |
 | `python reproductor.py --prueba` | Autoverificación de la lógica. |
+| `python buscador.py musica <palabras>` | Busca canciones aunque el nombre esté mal escrito (ver [Extra: buscador tolerante](#extra-buscador-tolerante-búsqueda-informada)). |
 
 ---
 
@@ -158,6 +159,7 @@ python reproductor.py "/ruta/a/mi/musica"
 ```text
 .
 ├── reproductor.py       # aplicación: clases Reproductor (lógica + pygame.mixer) e Interfaz (tkinter)
+├── buscador.py        # extra: buscador tolerante (búsqueda informada con distancia de Levenshtein)
 ├── musica/              # 6 piezas .ogg de dominio público (4.2 MB) + CREDITOS.md y fuentes.tsv
 ├── requirements.txt     # pygame
 └── README.md
@@ -168,6 +170,59 @@ python reproductor.py "/ruta/a/mi/musica"
 - **`Reproductor`** guarda la lista de canciones, la canción actual y el estado (`detenido`, `reproduciendo` o `pausado`). Es la única clase que llama a `pygame.mixer`. Mide el tiempo reproducido con `time.monotonic()`, así el reloj se congela en pausa y vuelve a cero al detener.
 - **`Interfaz`** construye la ventana. Cada botón llama a un método de `Reproductor` y luego vuelve a dibujar la pantalla. Con `raiz.after(250, …)` la pantalla se actualiza cuatro veces por segundo sin bloquear la ventana, y en esa misma revisión se detecta cuándo termina una canción.
 - **Siguiente y anterior** calculan el nuevo índice con `(indice ± 1) % len(canciones)`. Es una operación O(1) y hace que la lista sea circular.
+
+---
+
+## Extra: buscador tolerante (búsqueda informada)
+
+Las instrucciones de la Etapa 2 no lo piden, pero lo agregamos para llevar a la práctica un algoritmo
+del tema **2.1 Búsqueda en Inteligencia Artificial**. `buscador.py` encuentra una canción de la carpeta
+aunque el nombre esté mal escrito o le falten acentos.
+
+```bash
+python buscador.py musica shuman galina
+```
+
+```text
+   80%  04 Schumann - La gallina ciega
+```
+
+Sin palabras después de la carpeta, pregunta qué buscar hasta que presiones Enter en una línea vacía:
+
+```bash
+python buscador.py musica
+```
+
+### Cómo funciona
+
+Es una **búsqueda informada**: en lugar de exigir el nombre exacto, una heurística califica qué tan
+cerca está cada canción de lo que escribió el usuario y ordena los resultados de mejor a peor.
+
+| Elemento de la búsqueda | En el buscador |
+|---|---|
+| Estados | Cada canción de la carpeta es una posible respuesta. |
+| Heurística | La **distancia de Levenshtein**: cuántas letras hay que insertar, borrar o cambiar para pasar de una palabra a otra (`shuman` → `schumann` = 2). |
+| Calificación | Por cada palabra buscada se toma la palabra del título más parecida: `1 − distancia / longitud`. Si la palabra es el inicio de otra (`schu` en `schumann`) vale 1. Se promedian las palabras buscadas. |
+| Objetivo | Mostrar las canciones con calificación de al menos 65 %, de la mejor a la peor. |
+
+Antes de comparar, todo pasa a minúsculas y sin acentos (`Cítara` → `citara`).
+La distancia se calcula con **programación dinámica**: una tabla de `len(a) × len(b)` de la que solo se
+guarda la fila anterior, así que toma O(n·m) en tiempo y O(m) en memoria.
+
+| Lo que escribes | Lo que encuentra |
+|---|---|
+| `shuman galina` | 04 Schumann - La gallina ciega |
+| `musorski` | 03 Mussorgsky - Promenade |
+| `caballo` | 05 Schumann - Caballero del caballito |
+| `citara` | 06 Strauss - Bosques de Viena (cítara) |
+| `beethoven` | Sin resultados (no hay ninguna) |
+
+Solo usa la biblioteca estándar de Python (`os`, `unicodedata`) y los formatos de audio de `reproductor.py`.
+Su autoverificación:
+
+```bash
+python buscador.py --prueba
+```
 
 ---
 
